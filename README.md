@@ -52,7 +52,7 @@ Sobre esas funciones se armo un backend asincronico con:
 - Docker: `opencv-python-headless` (sin dependencias de GUI/`libGL`) y wheels CPU de `torch`/`torchvision`,
   para que el backend arranque en una imagen `slim` sin instalar nada extra y la imagen quede liviana.
 
-La version desplegada prioriza portabilidad, claridad y estabilidad. Se eligio un embedder publico preentrenado para evitar depender de un entrenamiento costoso y poder concentrar el esfuerzo en el pipeline completo, el manejo de desconocidos y la integracion con el template. En `train.ipynb` (seccion 8) se corre ademas un experimento real de fine-tuning ligero (cabeza de clasificacion sobre embeddings congelados) para no quedarse solo en la justificacion teorica.
+La version desplegada prioriza portabilidad, claridad y estabilidad. Se eligio un embedder publico preentrenado para evitar depender de un entrenamiento costoso y poder concentrar el esfuerzo en el pipeline completo, el manejo de desconocidos y la integracion con el template. En `train.ipynb` (seccion 8) se corre ademas un experimento real de entrenamiento de un clasificador lineal sobre los embeddings congelados (linear probing, no fine-tuning del backbone) para no quedarse solo en la justificacion teorica.
 
 ## Estructura
 
@@ -70,7 +70,8 @@ La version desplegada prioriza portabilidad, claridad y estabilidad. Se eligio u
 En esta copia quedaron disponibles:
 
 - `lau`: 6 imagenes
-- `valu`: 11 imagenes
+- `valu`: 10 imagenes
+- `ale`: 5 imagenes
 
 La carpeta canonica de datos es `data/`:
 
@@ -177,14 +178,23 @@ La carpeta `data/` de la raiz tambien se monta dentro del contenedor, asi que la
 numeros pegados a mano.
 
 - **Closed-set**: galeria de 2 imagenes por identidad, holdout con el resto del dataset propio.
-  Reporta accuracy, precision/recall macro y matriz de confusion.
-- **Open-set (leave-one-identity-out)**: para cada identidad se arma una galeria SOLO con la
-  otra identidad y se mide el rechazo como `unknown`. Reemplaza la necesidad de una foto externa
-  de un tercero para probar el caso "desconocido".
+  Reporta accuracy, precision/recall macro, matriz de confusion y un analisis de imagen por
+  imagen de los casos mal clasificados (si los hay).
+- **Open-set (leave-one-identity-out)**: para cada identidad se arma una galeria excluyendola y
+  se mide el rechazo como `unknown` con imagenes de esa identidad. Con 3 identidades en el
+  dataset propio, deja de ser un caso "una contra la otra" y se complementa con un tercer set
+  externo (LFW) para probar rechazo de gente que nunca vio el sistema.
+- **Barrido de threshold**: `SIMILARITY_THRESHOLD` se recorre entre 0.30 y 0.65 para mostrar el
+  trade-off real entre reconocer conocidos y rechazar desconocidos, en vez de solo justificar en
+  prosa el valor por defecto (0.45).
+- **Validacion cruzada estratificada** sobre el experimento de linear probing (seccion 8), ademas
+  del split unico, para no depender de un solo reparto de datos con un dataset tan chico.
 - Visualizacion de embeddings con PCA y t-SNE.
 
 Los numeros exactos quedan en la salida de la notebook (se recalculan cada vez que se corre) y
-van a variar un poco si cambia el dataset o el split.
+van a variar un poco si cambia el dataset o el split. El dataset propio sigue siendo chico
+(21 imagenes en 3 identidades), asi que estos resultados validan que el pipeline funciona
+end-to-end, no una medicion estadisticamente robusta.
 
 Para re-ejecutarla con todas las dependencias (incluye `scikit-learn`, `matplotlib`, `jupyter`,
 ademas de las de `requirements.txt`):
@@ -203,38 +213,3 @@ python -m unittest discover -s tests -v
 
 `requirements-test.txt` trae `httpx2`, que `starlette`/`fastapi` necesitan para `TestClient`
 y no viene con `requirements.txt`.
-
-## Pendientes antes de la entrega final
-
-- [x] validar `docker compose build` y `docker compose up` en una sesion limpia (se encontro y
-  corrigio un bug real: `opencv-python` sin `libGL` rompia el arranque del backend en Docker;
-  ahora usa `opencv-python-headless` y wheels CPU de `torch`, imagen bajo de 2.85GB a 359MB)
-- [x] notebook reproducible con metricas calculadas en vivo, no tipeadas a mano
-- [x] tests directos para `detect_faces`, `align_face` y `extract_embedding_from_face`
-- [x] alineacion real por landmarks (antes el codigo intentaba usar `insightface`, que nunca
-  estuvo instalado, y siempre caia en un crop simple disfrazado de "alineacion")
-- [x] sacar la interfaz web propia (`src/web`) y quedarse solo con el Gradio de la catedra,
-  como pide la consigna
-- [x] **re-registrar la galeria** (`data/embeddings.json`): 17 imagenes (`lau`: 6, `valu`: 11)
-  re-registradas con el alineador nuevo, el filtro de blur y el modelo cacheado
-- [x] filtro de calidad por nitidez (`BLUR_THRESHOLD`) en el registro de identidades
-- [x] modelo cacheado en `models/` siguiendo la convencion `MODEL_PATH`/`MODEL_NAME` del template
-- [x] experimento real de fine-tuning ligero (cabeza de clasificacion) en la notebook, no solo
-  descripcion teorica
-- [x] demo y justificacion de data augmentation con evidencia visual en la notebook
-- [x] prediccion sobre video accesible desde el Gradio (antes solo estaba en el backend)
-- [x] `/health` valida tambien que el embedder responda, no solo que exista el modelo YuNet
-- [x] `detect_faces` daba bounding boxes mal ubicados en fotos de resolucion muy alta (YuNet sin
-  resize previo); corregido y volvio a re-registrarse toda la galeria con el fix
-- [x] `pgvector` probado de punta a punta (registrar + predecir); `psycopg`/`pgvector` estaban
-  solo en `requirements-optional.txt` y el backend no arrancaba con `USE_PGVECTOR=true` en Docker
-- [x] complementar el dataset con datos publicos (LFW) y testear con datos fuera del dataset
-  propio (recomendacion de la consigna), documentado en la notebook
-- [x] deteccion via `Haar` (sin YuNet) probada explicitamente end to end
-- [x] validacion de requests invalidos (422) y `job_id` inexistente (404) probada
-- [x] proteccion contra path traversal en `/files/output` y `/files/data` probada
-- [x] build y arranque probados desde una copia limpia del working tree (sin cache local, sin
-  modelo pre-descargado), simulando lo que recibiria la catedra
-- [ ] dejar cargados los datos finales del equipo si se suma mas dataset propio (mas identidades
-  ayudarian a que la evaluacion open-set de la notebook sea menos artificial)
-- [ ] abrir el pull request de entrega (sin mergear a main)
