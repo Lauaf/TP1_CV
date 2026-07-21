@@ -13,18 +13,22 @@ from dotenv import load_dotenv
 load_dotenv()
 
 API_BASE = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000").rstrip("/")
+# Los links de descarga van al navegador del usuario, que no puede resolver el
+# hostname interno de Docker (BACKEND_URL=http://backend:8000); usan esta base
+# publica en su lugar.
+PUBLIC_API_BASE = os.environ.get("PUBLIC_BACKEND_URL", "http://localhost:8000").rstrip("/")
 
 
 def _client() -> httpx.Client:
     return httpx.Client(timeout=120.0)
 
 
-def _abs_url(rel: str | None) -> str | None:
+def _abs_url(rel: str | None, base: str = API_BASE) -> str | None:
     if not rel:
         return None
     if rel.startswith("http://") or rel.startswith("https://"):
         return rel
-    return f"{API_BASE}{rel}" if rel.startswith("/") else f"{API_BASE}/{rel}"
+    return f"{base}{rel}" if rel.startswith("/") else f"{base}/{rel}"
 
 
 def upload_numpy_image(image: np.ndarray | None) -> str:
@@ -162,7 +166,7 @@ def start_predict(image: np.ndarray | None) -> tuple[str, str]:
             job_id = response.json()["job_id"]
         msg = (
             f"Trabajo encolado. **job_id:** `{job_id}`\n\n"
-            f"Backend configurado: `{API_BASE}`\n\n"
+            f"Backend configurado: `{PUBLIC_API_BASE}`\n\n"
             "Pulsa **Consultar resultado de este job** o usa la pestana **Estado y resultados**."
         )
         return job_id, msg
@@ -187,7 +191,7 @@ def start_predict_video(video_path: str | None) -> tuple[str, str]:
             job_id = response.json()["job_id"]
         msg = (
             f"Video encolado. **job_id:** `{job_id}`\n\n"
-            f"Backend configurado: `{API_BASE}`\n\n"
+            f"Backend configurado: `{PUBLIC_API_BASE}`\n\n"
             "El procesamiento de video puede tardar mas que una imagen. "
             "Usa **Consultar resultado de este job** o la pestana **Estado y resultados**."
         )
@@ -284,13 +288,13 @@ def consult_status(job_id: str) -> tuple[np.ndarray | None, str, str, str]:
 
     links_lines = []
     if media_url:
-        links_lines.append(f"- [Descargar medio procesado]({media_url})")
+        links_lines.append(f"- [Descargar medio procesado]({_abs_url(link, PUBLIC_API_BASE)})")
     artifact_download = _abs_url(artifact_url)
     source_download = _abs_url(source_image_url)
     if artifact_download:
-        links_lines.append(f"- [Descargar artefacto]({artifact_download})")
+        links_lines.append(f"- [Descargar artefacto]({_abs_url(artifact_url, PUBLIC_API_BASE)})")
     if source_download:
-        links_lines.append(f"- [Descargar imagen origen]({source_download})")
+        links_lines.append(f"- [Descargar imagen origen]({_abs_url(source_image_url, PUBLIC_API_BASE)})")
     links_md = "\n".join(links_lines) if links_lines else ""
 
     if not artifact_url and link not in ("", "none"):
@@ -376,7 +380,7 @@ def build_ui() -> gr.Blocks:
     with gr.Blocks(title=title, theme=gr.themes.Soft()) as demo:
         gr.Markdown(
             "### Reconocimiento facial (cliente HTTP)\n"
-            f"Backend configurado: `{API_BASE}` (`BACKEND_URL`). "
+            f"Backend configurado: `{PUBLIC_API_BASE}`. "
             "Sube imagenes, obten **job_id** y consulta el estado. "
             "El registro soporta imagen individual y lote para la misma identidad. "
             "Las descargas usan los endpoints `/files/output/...` y `/files/data/...`. "
@@ -424,9 +428,10 @@ def build_ui() -> gr.Blocks:
             status_in = gr.Textbox(label="job_id a consultar", lines=1)
             status_btn = gr.Button("Consultar", variant="primary")
             status_line = gr.Markdown()
-            vis_out = gr.Image(label="Vista anotada", height=420)
-            json_out = gr.Code(label="JSON de resultado", language="json", lines=16)
             extra_md = gr.Markdown()
+            vis_out = gr.Image(label="Vista anotada", height=420)
+            with gr.Accordion("JSON de resultado", open=False):
+                json_out = gr.Code(label="JSON de resultado", language="json", lines=16)
 
         def _on_pred(img: np.ndarray | None) -> tuple[str, str, str, None, str]:
             jid, msg = start_predict(img)
