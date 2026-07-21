@@ -9,6 +9,7 @@ COPY requirements.txt /app/requirements.txt
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     && pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir torch==2.2.2 torchvision==0.17.2 --index-url https://download.pytorch.org/whl/cpu && \
     pip install --no-cache-dir -r /app/requirements.txt \
     && apt-get purge -y build-essential \
     && apt-get autoremove -y \
