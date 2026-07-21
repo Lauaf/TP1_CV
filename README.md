@@ -39,6 +39,10 @@ Sobre esas funciones se armo un backend asincronico con:
 - Embedder desplegado: `FaceNet` preentrenado con `facenet-pytorch`
   - se descarga una sola vez y se cachea en `models/facenet_vggface2.pth` (convencion
     `MODEL_PATH`/`MODEL_NAME` del template): arranques posteriores no dependen de internet
+  - el archivo pesa ~112MB y no esta en el repo (`.gitignore`); para no esperar la descarga
+    la primera vez, se puede bajar de
+    [Google Drive](https://drive.google.com/file/d/10mrNqJuqxaQ7wiJcdVmyvMVtgEURshN6/view?usp=drive_link)
+    y colocarlo en `models/facenet_vggface2.pth` antes de levantar el backend
 - Comparacion: similitud coseno
 - Filtro de calidad: se rechaza el registro de una imagen si la cara alineada da un
   `blur_score` (varianza del Laplaciano) por debajo de `BLUR_THRESHOLD`
@@ -151,6 +155,12 @@ La consigna exige que el proyecto levante con:
 docker compose build
 docker compose up
 ```
+
+**Antes de levantarlo**, para no esperar la descarga del modelo (~112MB) la primera vez,
+bajarlo de [Google Drive](https://drive.google.com/file/d/10mrNqJuqxaQ7wiJcdVmyvMVtgEURshN6/view?usp=drive_link)
+y colocarlo en `models/facenet_vggface2.pth` antes de correr `docker compose up`. Si no se
+hace este paso, el sistema lo descarga solo en el primer arranque (necesita internet en ese
+momento).
 
 Servicios definidos:
 
