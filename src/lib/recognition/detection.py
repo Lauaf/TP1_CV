@@ -42,6 +42,7 @@ class OpenCVYuNetDetector:
         score_threshold: float = 0.6,
         nms_threshold: float = 0.3,
         top_k: int = 20,
+        max_detection_dim: int = 1600,
     ) -> None:
         import cv2
 
@@ -49,6 +50,7 @@ class OpenCVYuNetDetector:
         if not resolved_model.exists():
             raise FileNotFoundError(f"No se encontro el modelo YuNet: {resolved_model}")
 
+        self.cv2 = cv2
         self.detector = cv2.FaceDetectorYN_create(
             str(resolved_model),
             "",
@@ -57,20 +59,39 @@ class OpenCVYuNetDetector:
             nms_threshold,
             top_k,
         )
+        # Sobre fotos de resolucion muy alta (4000x6000+) YuNet devuelve detecciones
+        # espurias de baja confianza; se detecta en una version reducida y las
+        # coordenadas se reescalan de vuelta al tamano original.
+        self.max_detection_dim = max_detection_dim
 
     def detect(self, image_bgr: np.ndarray) -> list[DetectedFace]:
         height, width = image_bgr.shape[:2]
-        self.detector.setInputSize((width, height))
-        _, faces = self.detector.detect(image_bgr)
+        largest_side = max(height, width)
+        scale = 1.0
+        detect_image = image_bgr
+        if largest_side > self.max_detection_dim:
+            scale = self.max_detection_dim / largest_side
+            detect_image = self.cv2.resize(
+                image_bgr,
+                (max(1, round(width * scale)), max(1, round(height * scale))),
+            )
+
+        detect_height, detect_width = detect_image.shape[:2]
+        self.detector.setInputSize((detect_width, detect_height))
+        _, faces = self.detector.detect(detect_image)
         if faces is None:
             return []
 
+        inv_scale = 1.0 / scale
         detections: list[DetectedFace] = []
         for face in faces:
-            x, y, w, h = [float(value) for value in face[:4]]
+            x, y, w, h = [float(value) * inv_scale for value in face[:4]]
             raw_landmarks = face[4:14]
             landmarks = [
-                (float(raw_landmarks[index]), float(raw_landmarks[index + 1]))
+                (
+                    float(raw_landmarks[index]) * inv_scale,
+                    float(raw_landmarks[index + 1]) * inv_scale,
+                )
                 for index in range(0, len(raw_landmarks), 2)
             ]
             detections.append(
