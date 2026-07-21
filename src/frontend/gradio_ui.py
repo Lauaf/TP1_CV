@@ -172,6 +172,32 @@ def start_predict(image: np.ndarray | None) -> tuple[str, str]:
         return "", f"Error: {exc}"
 
 
+def start_predict_video(video_path: str | None) -> tuple[str, str]:
+    try:
+        path = (video_path or "").strip()
+        if not path:
+            return "", "Selecciona un video."
+        uploaded_path = upload_local_file(path)
+        with _client() as client:
+            response = client.post(
+                f"{API_BASE}/predict",
+                json={"source_path": uploaded_path, "source_type": "video"},
+            )
+            response.raise_for_status()
+            job_id = response.json()["job_id"]
+        msg = (
+            f"Video encolado. **job_id:** `{job_id}`\n\n"
+            f"Backend configurado: `{API_BASE}`\n\n"
+            "El procesamiento de video puede tardar mas que una imagen. "
+            "Usa **Consultar resultado de este job** o la pestana **Estado y resultados**."
+        )
+        return job_id, msg
+    except httpx.HTTPStatusError as exc:
+        return "", f"Error HTTP: {exc.response.status_code} - {exc.response.text[:500]}"
+    except Exception as exc:
+        return "", f"Error: {exc}"
+
+
 def start_register(identity: str, image: np.ndarray | None) -> tuple[str, str]:
     try:
         name = (identity or "").strip()
@@ -366,6 +392,17 @@ def build_ui() -> gr.Blocks:
             pred_log = gr.Markdown()
             pred_quick = gr.Button("Consultar resultado de este job")
 
+        with gr.Tab("Predecir (video)"):
+            gr.Markdown(
+                "Llama a `POST /upload` y `POST /predict` con `source_type=video`. "
+                "El resultado incluye cantidad de frames procesados, personas detectadas "
+                "y un video anotado descargable (bounding boxes + etiquetas por frame)."
+            )
+            pred_video_in = gr.Video(label="Video", sources=["upload"])
+            pred_video_btn = gr.Button("Iniciar prediccion sobre video", variant="primary")
+            pred_video_log = gr.Markdown()
+            pred_video_quick = gr.Button("Consultar resultado de este job")
+
         with gr.Tab("Registrar identidad"):
             gr.Markdown("Usa `POST /upload` + `POST /insert` o `POST /insert-batch`.")
             reg_name = gr.Textbox(label="Nombre / etiqueta", placeholder="ej. Ana")
@@ -395,6 +432,10 @@ def build_ui() -> gr.Blocks:
             jid, msg = start_predict(img)
             return jid, msg, jid, None, ""
 
+        def _on_pred_video(video_path: str | None) -> tuple[str, str, str]:
+            jid, msg = start_predict_video(video_path)
+            return jid, msg, jid
+
         def _on_reg(name: str, img: np.ndarray | None) -> tuple[str, str, str, None, str]:
             jid, msg = start_register(name, img)
             return jid, msg, jid, None, ""
@@ -403,6 +444,11 @@ def build_ui() -> gr.Blocks:
             _on_pred,
             pred_in,
             [job_id_shared, pred_log, status_in, vis_out, json_out],
+        )
+        pred_video_btn.click(
+            _on_pred_video,
+            pred_video_in,
+            [job_id_shared, pred_video_log, status_in],
         )
         reg_btn.click(
             _on_reg,
