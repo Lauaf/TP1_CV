@@ -15,6 +15,7 @@ from lib.recognition import (
     FallbackDetector,
     OpenCVHaarDetector,
     OpenCVYuNetDetector,
+    blur_score,
     build_embedder,
 )
 from lib.recognition.types import DetectedFace
@@ -47,6 +48,7 @@ class FaceService:
         identity_match_top_n: int = 2,
         identity_min_margin: float = 0.08,
         identity_candidate_pool_size: int = 24,
+        blur_threshold: float = 60.0,
     ) -> None:
         self.store = store
         self.similarity_metric = similarity_metric
@@ -54,6 +56,7 @@ class FaceService:
         self.face_size = face_size
         self.output_path = output_path
         self.min_face_area_ratio = min_face_area_ratio
+        self.blur_threshold = blur_threshold
         self.identity_match_top_n = max(1, identity_match_top_n)
         self.identity_min_margin = identity_min_margin
         self.identity_candidate_pool_size = max(1, identity_candidate_pool_size)
@@ -321,6 +324,14 @@ class FaceService:
 
         face = faces[0]
         aligned = self.align_face(image, face)
+
+        quality = blur_score(aligned.image)
+        if quality < self.blur_threshold:
+            raise ValueError(
+                f"Imagen demasiado borrosa para registrar (blur_score={quality:.1f}, "
+                f"minimo={self.blur_threshold})."
+            )
+
         embedding = self.extract_embedding_from_face(aligned)
 
         img_id = str(uuid4())

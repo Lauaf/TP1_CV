@@ -78,6 +78,7 @@ class Settings:
     yunet_nms_threshold: float = 0.3
     yunet_top_k: int = 20
     min_face_area_ratio: float = 0.015
+    blur_threshold: float = 60.0
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     postgres_db: str = "vector_db"
@@ -128,6 +129,7 @@ class Settings:
             yunet_nms_threshold=_get_float("YUNET_NMS_THRESHOLD", 0.3),
             yunet_top_k=_get_int("YUNET_TOP_K", 20),
             min_face_area_ratio=_get_float("MIN_FACE_AREA_RATIO", 0.015),
+            blur_threshold=_get_float("BLUR_THRESHOLD", 60.0),
             postgres_host=os.getenv("POSTGRES_HOST", "localhost"),
             postgres_port=_get_int("POSTGRES_PORT", 5432),
             postgres_db=os.getenv("POSTGRES_DB", "vector_db"),

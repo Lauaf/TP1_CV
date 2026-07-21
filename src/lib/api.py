@@ -75,6 +75,7 @@ face_service = FaceService(
     identity_match_top_n=settings.identity_match_top_n,
     identity_min_margin=settings.identity_min_margin,
     identity_candidate_pool_size=settings.identity_candidate_pool_size,
+    blur_threshold=settings.blur_threshold,
 )
 
 

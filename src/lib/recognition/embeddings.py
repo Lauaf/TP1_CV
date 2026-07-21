@@ -67,7 +67,12 @@ class ViTFaceEmbedder:
 
 
 class FacenetPytorchEmbedder:
-    def __init__(self, image_size: int = 160, device: str | None = None) -> None:
+    def __init__(
+        self,
+        image_size: int = 160,
+        device: str | None = None,
+        checkpoint_path: str | Path | None = None,
+    ) -> None:
         import torch
         import torch.nn.functional as torch_f
         from facenet_pytorch import InceptionResnetV1
@@ -76,7 +81,22 @@ class FacenetPytorchEmbedder:
         self.torch = torch
         self.functional = torch_f
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self.model = InceptionResnetV1(pretrained="vggface2").eval().to(self.device)
+        resolved_checkpoint = Path(checkpoint_path) if checkpoint_path else None
+
+        if resolved_checkpoint and resolved_checkpoint.exists():
+            # Modelo cacheado localmente (convencion models/ del template): no depende de internet.
+            self.model = InceptionResnetV1(pretrained=None, classify=False)
+            state_dict = torch.load(resolved_checkpoint, map_location=self.device, weights_only=True)
+            # strict=False: el checkpoint trae la capa "logits" del clasificador de VGGFace2, que no existe aca.
+            self.model.load_state_dict(state_dict, strict=False)
+        else:
+            # Primer uso: baja los pesos de VGGFace2 y los deja cacheados en models/.
+            self.model = InceptionResnetV1(pretrained="vggface2")
+            if resolved_checkpoint:
+                resolved_checkpoint.parent.mkdir(parents=True, exist_ok=True)
+                torch.save(self.model.state_dict(), resolved_checkpoint)
+
+        self.model = self.model.eval().to(self.device)
         self.transform = transforms.Compose(
             [
                 transforms.Resize((image_size, image_size)),
@@ -109,4 +129,4 @@ def build_embedder(
             pretrained=pretrained,
         )
 
-    return FacenetPytorchEmbedder(image_size=160)
+    return FacenetPytorchEmbedder(image_size=160, checkpoint_path=checkpoint_path)
