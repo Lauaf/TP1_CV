@@ -33,6 +33,8 @@ Sobre esas funciones se armo un backend asincronico con:
 - Persistencia:
   - JSON por defecto
   - `pgvector` como opcion
+- Docker: `opencv-python-headless` (sin dependencias de GUI/`libGL`) y wheels CPU de `torch`/`torchvision`,
+  para que el backend arranque en una imagen `slim` sin instalar nada extra y la imagen quede liviana.
 
 La version desplegada prioriza portabilidad, claridad y estabilidad. Se eligio un embedder publico preentrenado para evitar depender de un entrenamiento costoso y poder concentrar el esfuerzo en el pipeline completo, el manejo de desconocidos y la integracion con el template.
 
@@ -144,26 +146,36 @@ Servicios definidos:
 
 La carpeta `data/` de la raiz tambien se monta dentro del contenedor, asi que la ejecucion con Docker usa la misma base JSON y las mismas imagenes de prueba que la ejecucion local.
 
-## Evaluacion basica en la notebook
+## Evaluacion en la notebook
 
-En `train.ipynb` quedo asentada una evaluacion simple del sistema desplegado usando:
+`train.ipynb` ya no es solo texto: tiene celdas de codigo que corren el pipeline real
+(`src/lib/recognition`) sobre `data/raw` y calculan todo lo de abajo en el momento, sin
+numeros pegados a mano.
 
-- una galeria chica de registro
-- imagenes restantes del dataset propio
-- imagenes de `data/demo/predict`
-- un caso externo `unknown`
+- **Closed-set**: galeria de 2 imagenes por identidad, holdout con el resto del dataset propio.
+  Reporta accuracy, precision/recall macro y matriz de confusion.
+- **Open-set (leave-one-identity-out)**: para cada identidad se arma una galeria SOLO con la
+  otra identidad y se mide el rechazo como `unknown`. Reemplaza la necesidad de una foto externa
+  de un tercero para probar el caso "desconocido".
+- Visualizacion de embeddings con PCA y t-SNE.
 
-Resultados de referencia:
+Los numeros exactos quedan en la salida de la notebook (se recalculan cada vez que se corre) y
+van a variar un poco si cambia el dataset o el split.
 
-- accuracy: `0.8235`
-- macro precision: `0.75`
-- macro recall: `0.80`
-- falsos positivos sobre desconocidos: `0`
-- falsos negativos sobre conocidos: `3`
+Para re-ejecutarla con todas las dependencias (incluye `scikit-learn`, `matplotlib`, `jupyter`,
+ademas de las de `requirements.txt`):
+
+```powershell
+pip install -r requirements.txt -r requirements-notebook.txt
+jupyter nbconvert --to notebook --execute --inplace train.ipynb
+```
 
 ## Pendientes antes de la entrega final
 
-- validar `docker compose build` y `docker compose up` en una sesion limpia
-- dejar cargados los datos finales del equipo en la notebook
-- si corresponde, publicar el link del modelo final
-- abrir el pull request sobre el fork del template
+- [x] validar `docker compose build` y `docker compose up` en una sesion limpia (se encontro y
+  corrigio un bug real: `opencv-python` sin `libGL` rompia el arranque del backend en Docker;
+  ahora usa `opencv-python-headless` y wheels CPU de `torch`, imagen bajo de 2.85GB a 359MB)
+- [x] notebook reproducible con metricas calculadas en vivo, no tipeadas a mano
+- [x] tests directos para `detect_faces`, `align_face` y `extract_embedding_from_face`
+- [ ] dejar cargados los datos finales del equipo si se suma mas dataset propio
+- [ ] abrir el pull request de entrega (sin mergear a main)
