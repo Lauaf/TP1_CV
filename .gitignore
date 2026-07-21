@@ -17,5 +17,7 @@ data/*
 !data/demo/**
 !data/raw/
 !data/raw/**
+!data/external/
+!data/external/**
 .DS_Store
 MACHETE_PRIVADO_DEFENSA.md

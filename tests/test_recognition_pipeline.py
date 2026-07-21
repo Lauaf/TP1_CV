@@ -8,7 +8,15 @@ from PIL import Image, ImageOps
 
 import cv2
 
-from lib.recognition import FaceAligner, FallbackDetector, OpenCVHaarDetector, OpenCVYuNetDetector, build_embedder
+from lib.recognition import (
+    BoundingBox,
+    DetectedFace,
+    FaceAligner,
+    FallbackDetector,
+    OpenCVHaarDetector,
+    OpenCVYuNetDetector,
+    build_embedder,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 YUNET_MODEL_PATH = PROJECT_ROOT / "models" / "face_detection_yunet_2023mar.onnx"
@@ -70,8 +78,6 @@ class AlignFaceTests(unittest.TestCase):
         self.assertEqual(aligned.image.shape[:2], (160, 160))
 
     def test_align_handles_bbox_touching_image_edge(self) -> None:
-        from lib.recognition.types import BoundingBox, DetectedFace
-
         height, width = self.image.shape[:2]
         edge_face = DetectedFace(bbox=BoundingBox(0, 0, min(50, width), min(50, height)), confidence=1.0)
         aligned = self.aligner.align(self.image, edge_face)
