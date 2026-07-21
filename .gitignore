@@ -20,4 +20,4 @@ data/*
 !data/external/
 !data/external/**
 .DS_Store
-MACHETE_PRIVADO_DEFENSA.md
+
