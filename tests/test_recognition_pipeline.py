@@ -1,7 +1,13 @@
 from __future__ import annotations
 
+import sys
 import unittest
 from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SRC_ROOT = PROJECT_ROOT / "src"
+if str(SRC_ROOT) not in sys.path:
+    sys.path.insert(0, str(SRC_ROOT))
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -18,7 +24,6 @@ from lib.recognition import (
     build_embedder,
 )
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
 YUNET_MODEL_PATH = PROJECT_ROOT / "models" / "face_detection_yunet_2023mar.onnx"
 SAMPLE_IMAGE = PROJECT_ROOT / "data" / "demo" / "register" / "lau" / "lau_register_01.jpg"
 
