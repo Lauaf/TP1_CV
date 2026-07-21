@@ -9,6 +9,10 @@ from fastapi.staticfiles import StaticFiles
 from lib.api import router
 from lib.config import settings
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
