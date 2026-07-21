@@ -1,12 +1,10 @@
 import logging
-from pathlib import Path
 
+import numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 
-from lib.api import router
+from lib.api import face_service, router
 from lib.config import settings
 
 logging.basicConfig(
@@ -30,18 +28,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-PACKAGE_DIR = Path(__file__).resolve().parent
-WEB_DIR = PACKAGE_DIR.parent / "web"
-
-if WEB_DIR.exists():
-    app.mount("/app-assets", StaticFiles(directory=str(WEB_DIR)), name="app-assets")
-
 app.include_router(router)
-
-
-@app.get("/", include_in_schema=False)
-async def index() -> FileResponse:
-    return FileResponse(WEB_DIR / "index.html")
 
 
 @app.get("/health", tags=["health"])
@@ -52,6 +39,13 @@ async def health() -> dict[str, str]:
             status_code=500,
             detail=f"YuNet model not found: {settings.yunet_model_path}",
         )
+
+    try:
+        dummy_image = np.zeros((32, 32, 3), dtype=np.uint8)
+        face_service.embedder.extract(dummy_image)
+    except Exception as exc:
+        logger.exception("El embedder no responde correctamente")
+        raise HTTPException(status_code=500, detail=f"Embedder no disponible: {exc}") from exc
 
     model_name = settings.model_name or settings.embedding_backend
     logger.info(
